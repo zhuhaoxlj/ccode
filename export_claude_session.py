@@ -372,13 +372,622 @@ def prettify_xml(elem):
         print(f"⚠️  XML prettification failed: {e}")
         return ET.tostring(elem, encoding='unicode', method='xml')
 
+
+def get_html_template():
+    """Return the HTML template with embedded CSS and JS for chat rendering."""
+    return '''<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Claude Code Session - {session_id}</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/core.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/javascript.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/python.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/typescript.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/bash.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/json.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/xml.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/css.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/sql.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/rust.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/go.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark.min.css">
+    <style>
+        :root {{
+            --bg-primary: #1a1a2e;
+            --bg-secondary: #16213e;
+            --bg-tertiary: #0f3460;
+            --text-primary: #eaeaea;
+            --text-secondary: #a0a0a0;
+            --accent-user: #4a90d9;
+            --accent-assistant: #10b981;
+            --accent-tool: #f59e0b;
+            --accent-thinking: #8b5cf6;
+            --border-color: #2d3748;
+        }}
+
+        * {{
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }}
+
+        body {{
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            min-height: 100vh;
+        }}
+
+        .container {{
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }}
+
+        .header {{
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border-color);
+        }}
+
+        .header h1 {{
+            font-size: 1.5rem;
+            margin-bottom: 16px;
+            color: var(--accent-assistant);
+        }}
+
+        .meta-grid {{
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+        }}
+
+        .meta-item {{
+            background: var(--bg-tertiary);
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }}
+
+        .meta-item strong {{
+            color: var(--text-secondary);
+            display: block;
+            margin-bottom: 4px;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+        }}
+
+        .chat-container {{
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }}
+
+        .message {{
+            display: flex;
+            gap: 12px;
+            animation: fadeIn 0.3s ease;
+        }}
+
+        @keyframes fadeIn {{
+            from {{ opacity: 0; transform: translateY(10px); }}
+            to {{ opacity: 1; transform: translateY(0); }}
+        }}
+
+        .message.user {{
+            flex-direction: row-reverse;
+        }}
+
+        .avatar {{
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            flex-shrink: 0;
+        }}
+
+        .message.user .avatar {{
+            background: var(--accent-user);
+        }}
+
+        .message.assistant .avatar {{
+            background: var(--accent-assistant);
+        }}
+
+        .message-content {{
+            max-width: 85%;
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            padding: 16px;
+            border: 1px solid var(--border-color);
+        }}
+
+        .message.user .message-content {{
+            background: var(--accent-user);
+            border-color: var(--accent-user);
+            border-bottom-right-radius: 4px;
+        }}
+
+        .message.assistant .message-content {{
+            border-bottom-left-radius: 4px;
+        }}
+
+        .message-header {{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }}
+
+        .message.user .message-header {{
+            color: rgba(255, 255, 255, 0.8);
+        }}
+
+        .role-badge {{
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: rgba(0, 0, 0, 0.2);
+        }}
+
+        .message-body {{
+            font-size: 0.95rem;
+        }}
+
+        .message-body p {{
+            margin-bottom: 12px;
+        }}
+
+        .message-body p:last-child {{
+            margin-bottom: 0;
+        }}
+
+        .message-body pre {{
+            background: var(--bg-primary);
+            border-radius: 8px;
+            padding: 16px;
+            overflow-x: auto;
+            margin: 12px 0;
+            border: 1px solid var(--border-color);
+        }}
+
+        .message-body code {{
+            font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+            font-size: 0.85rem;
+        }}
+
+        .message-body :not(pre) > code {{
+            background: rgba(0, 0, 0, 0.3);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }}
+
+        .message.user .message-body pre {{
+            background: rgba(0, 0, 0, 0.2);
+            border-color: rgba(255, 255, 255, 0.1);
+        }}
+
+        .tool-use {{
+            background: var(--bg-tertiary);
+            border-left: 3px solid var(--accent-tool);
+            border-radius: 8px;
+            padding: 12px;
+            margin: 12px 0;
+        }}
+
+        .tool-use-header {{
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            color: var(--accent-tool);
+            margin-bottom: 8px;
+        }}
+
+        .tool-result {{
+            background: var(--bg-primary);
+            border-left: 3px solid var(--accent-assistant);
+            border-radius: 8px;
+            padding: 12px;
+            margin: 12px 0;
+        }}
+
+        .tool-result-header {{
+            font-weight: 600;
+            color: var(--accent-assistant);
+            margin-bottom: 8px;
+        }}
+
+        .thinking {{
+            background: rgba(139, 92, 246, 0.1);
+            border-left: 3px solid var(--accent-thinking);
+            border-radius: 8px;
+            margin: 12px 0;
+        }}
+
+        .thinking-header {{
+            padding: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            color: var(--accent-thinking);
+        }}
+
+        .thinking-header:hover {{
+            background: rgba(139, 92, 246, 0.15);
+        }}
+
+        .thinking-content {{
+            padding: 0 12px 12px;
+            display: none;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }}
+
+        .thinking.expanded .thinking-content {{
+            display: block;
+        }}
+
+        .thinking-header .arrow {{
+            transition: transform 0.2s;
+        }}
+
+        .thinking.expanded .thinking-header .arrow {{
+            transform: rotate(90deg);
+        }}
+
+        .collapsible {{
+            cursor: pointer;
+        }}
+
+        .collapsible-content {{
+            max-height: 300px;
+            overflow-y: auto;
+        }}
+
+        .message-body h1, .message-body h2, .message-body h3,
+        .message-body h4, .message-body h5, .message-body h6 {{
+            margin: 16px 0 8px;
+            color: var(--text-primary);
+        }}
+
+        .message-body ul, .message-body ol {{
+            margin: 8px 0;
+            padding-left: 24px;
+        }}
+
+        .message-body li {{
+            margin: 4px 0;
+        }}
+
+        .message-body blockquote {{
+            border-left: 3px solid var(--border-color);
+            padding-left: 16px;
+            margin: 12px 0;
+            color: var(--text-secondary);
+        }}
+
+        .message-body table {{
+            border-collapse: collapse;
+            width: 100%;
+            margin: 12px 0;
+        }}
+
+        .message-body th, .message-body td {{
+            border: 1px solid var(--border-color);
+            padding: 8px 12px;
+            text-align: left;
+        }}
+
+        .message-body th {{
+            background: var(--bg-tertiary);
+        }}
+
+        .message-body a {{
+            color: var(--accent-user);
+            text-decoration: none;
+        }}
+
+        .message-body a:hover {{
+            text-decoration: underline;
+        }}
+
+        .scroll-top {{
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: var(--accent-assistant);
+            color: white;
+            border: none;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s, opacity 0.2s;
+        }}
+
+        .scroll-top:hover {{
+            transform: scale(1.1);
+        }}
+
+        .scroll-top.visible {{
+            display: flex;
+        }}
+
+        @media (max-width: 768px) {{
+            .container {{
+                padding: 12px;
+            }}
+
+            .message-content {{
+                max-width: 90%;
+            }}
+
+            .meta-grid {{
+                grid-template-columns: 1fr;
+            }}
+        }}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Claude Code Session</h1>
+            <div class="meta-grid">
+                <div class="meta-item">
+                    <strong>Session ID</strong>
+                    <span>{session_id}</span>
+                </div>
+                <div class="meta-item">
+                    <strong>Project</strong>
+                    <span>{project_dir}</span>
+                </div>
+                <div class="meta-item">
+                    <strong>Start Time</strong>
+                    <span>{start_time}</span>
+                </div>
+                <div class="meta-item">
+                    <strong>End Time</strong>
+                    <span>{end_time}</span>
+                </div>
+                <div class="meta-item">
+                    <strong>Messages</strong>
+                    <span>{total_messages} total ({user_messages} user, {assistant_messages} assistant)</span>
+                </div>
+                <div class="meta-item">
+                    <strong>Tool Uses</strong>
+                    <span>{tool_uses}</span>
+                </div>
+                <div class="meta-item">
+                    <strong>Models</strong>
+                    <span>{models_used}</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-container" id="chat">
+            {messages}
+        </div>
+    </div>
+
+    <button class="scroll-top" id="scrollTop" onclick="scrollToTop()">↑</button>
+
+    <script>
+        // Configure marked
+        marked.setOptions({{
+            highlight: function(code, lang) {{
+                if (lang && hljs.getLanguage(lang)) {{
+                    try {{
+                        return hljs.highlight(code, {{ language: lang }}).value;
+                    }} catch (e) {{}}
+                }}
+                return hljs.highlightAuto(code).value;
+            }},
+            breaks: true,
+            gfm: true
+        }});
+
+        // Render all markdown content
+        document.querySelectorAll('.markdown-content').forEach(el => {{
+            const raw = el.getAttribute('data-raw');
+            if (raw) {{
+                el.innerHTML = marked.parse(raw);
+            }}
+        }});
+
+        // Toggle thinking blocks
+        document.querySelectorAll('.thinking-header').forEach(header => {{
+            header.addEventListener('click', () => {{
+                header.parentElement.classList.toggle('expanded');
+            }});
+        }});
+
+        // Scroll to top button
+        window.addEventListener('scroll', () => {{
+            const btn = document.getElementById('scrollTop');
+            if (window.scrollY > 500) {{
+                btn.classList.add('visible');
+            }} else {{
+                btn.classList.remove('visible');
+            }}
+        }});
+
+        function scrollToTop() {{
+            window.scrollTo({{ top: 0, behavior: 'smooth' }});
+        }}
+    </script>
+</body>
+</html>'''
+
+
+def format_message_html(message_data):
+    """Format a single message as HTML for the chat interface."""
+    if 'message' not in message_data:
+        return ""
+
+    msg = message_data['message']
+    timestamp = message_data.get('timestamp', '')
+    role = msg.get('role', 'unknown')
+
+    # Format timestamp
+    time_str = ''
+    if timestamp:
+        try:
+            dt = datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
+            time_str = dt.strftime('%Y-%m-%d %H:%M:%S')
+        except:
+            time_str = timestamp
+
+    # Build message content
+    content_parts = []
+
+    if 'content' in msg:
+        if isinstance(msg['content'], str):
+            escaped = html.escape(msg['content'])
+            content_parts.append(f'<div class="markdown-content" data-raw="{escaped}"></div>')
+        elif isinstance(msg['content'], list):
+            for content in msg['content']:
+                if isinstance(content, dict):
+                    content_type = content.get('type')
+
+                    if content_type == 'text':
+                        text = content.get('text', '')
+                        escaped = html.escape(text)
+                        content_parts.append(f'<div class="markdown-content" data-raw="{escaped}"></div>')
+
+                    elif content_type == 'thinking':
+                        thinking_text = content.get('thinking', '')
+                        escaped = html.escape(thinking_text)
+                        content_parts.append(f'''
+                            <div class="thinking">
+                                <div class="thinking-header">
+                                    <span class="arrow">▶</span>
+                                    💭 Internal Reasoning (click to expand)
+                                </div>
+                                <div class="thinking-content">
+                                    <div class="markdown-content" data-raw="{escaped}"></div>
+                                </div>
+                            </div>
+                        ''')
+
+                    elif content_type == 'tool_use':
+                        tool_name = content.get('name', 'unknown')
+                        tool_id = content.get('id', '')
+                        tool_input = json.dumps(content.get('input', {}), indent=2, ensure_ascii=False)
+                        escaped_input = html.escape(tool_input)
+                        content_parts.append(f'''
+                            <div class="tool-use">
+                                <div class="tool-use-header">
+                                    🔧 Tool: {html.escape(tool_name)}
+                                    <span style="font-weight: normal; font-size: 0.8rem; color: var(--text-secondary);">
+                                        ID: {html.escape(tool_id[:8] + "..." if len(tool_id) > 8 else tool_id)}
+                                    </span>
+                                </div>
+                                <pre><code class="language-json">{escaped_input}</code></pre>
+                            </div>
+                        ''')
+
+                    elif content_type == 'tool_result':
+                        result = content.get('content', '')
+                        if isinstance(result, str):
+                            # Truncate very long results
+                            if len(result) > 5000:
+                                result = result[:5000] + f"\n\n... (truncated, {len(result) - 5000} chars omitted)"
+                        else:
+                            result = str(result)
+                        escaped_result = html.escape(result)
+                        content_parts.append(f'''
+                            <div class="tool-result">
+                                <div class="tool-result-header">📊 Tool Result</div>
+                                <div class="collapsible-content">
+                                    <pre><code>{escaped_result}</code></pre>
+                                </div>
+                            </div>
+                        ''')
+
+    # Skip empty messages
+    if not content_parts:
+        return ""
+
+    # Build the message HTML
+    avatar = '👤' if role == 'user' else '🤖'
+    model_info = ''
+    if role == 'assistant' and 'model' in msg:
+        model_info = f' ({msg["model"]})'
+
+    message_html = f'''
+        <div class="message {role}">
+            <div class="avatar">{avatar}</div>
+            <div class="message-content">
+                <div class="message-header">
+                    <span class="role-badge">{role}{model_info}</span>
+                    <span class="timestamp">{time_str}</span>
+                </div>
+                <div class="message-body">
+                    {''.join(content_parts)}
+                </div>
+            </div>
+        </div>
+    '''
+
+    return message_html
+
+
+def generate_html_export(messages, metadata):
+    """Generate a complete HTML chat page from messages and metadata."""
+    # Format all messages
+    message_html_parts = []
+    for msg in messages:
+        formatted = format_message_html(msg)
+        if formatted:
+            message_html_parts.append(formatted)
+
+    # Get the template and fill in values
+    template = get_html_template()
+
+    html_content = template.format(
+        session_id=metadata.get('session_id', 'Unknown'),
+        project_dir=html.escape(metadata.get('project_dir', 'Unknown') or 'Unknown'),
+        start_time=metadata.get('start_time', 'Unknown'),
+        end_time=metadata.get('end_time', 'Unknown'),
+        total_messages=metadata.get('total_messages', 0),
+        user_messages=metadata.get('user_messages', 0),
+        assistant_messages=metadata.get('assistant_messages', 0),
+        tool_uses=metadata.get('tool_uses', 0),
+        models_used=', '.join(metadata.get('models_used', [])) or 'Unknown',
+        messages='\n'.join(message_html_parts)
+    )
+
+    return html_content
+
+
 def export_session(session_info, output_dir=None, output_format='all', copy_to_cwd=None):
     """Export a session to the specified output directory.
-    
+
     Args:
         session_info: Session information dictionary
         output_dir: Output directory path (default: ~/claude_sessions/exports)
-        output_format: Format to export ('md', 'xml', or 'all')
+        output_format: Format to export ('md', 'xml', 'html', or 'all')
         copy_to_cwd: Whether to copy export to current directory (default: check env var)
     """
     if output_dir is None:
@@ -462,7 +1071,14 @@ def export_session(session_info, output_dir=None, output_format='all', copy_to_c
         xml_string = prettify_xml(root)
         with open(xml_path, 'w', encoding='utf-8') as f:
             f.write(xml_string)
-    
+
+    if output_format in ['html', 'all']:
+        # Generate HTML chat page
+        html_path = export_dir / 'conversation.html'
+        html_content = generate_html_export(messages, metadata)
+        with open(html_path, 'w', encoding='utf-8') as f:
+            f.write(html_content)
+
     # Generate summary
     summary_path = export_dir / 'summary.txt'
     with open(summary_path, 'w', encoding='utf-8') as f:
@@ -504,7 +1120,7 @@ def main():
     parser = argparse.ArgumentParser(description='Export Claude Code session')
     parser.add_argument('--session-id', help='Specific session ID to export')
     parser.add_argument('--output-dir', help='Custom output directory')
-    parser.add_argument('--format', choices=['md', 'xml', 'all'], default='all', 
+    parser.add_argument('--format', choices=['md', 'xml', 'html', 'all'], default='all',
                        help='Output format (default: all)')
     parser.add_argument('--max-age', type=int, default=300,
                        help='Max age in seconds for active session detection (default: 300)')
